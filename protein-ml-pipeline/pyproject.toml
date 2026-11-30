@@ -1,0 +1,37 @@
+# Project metadata and tool config in one file (PEP 621).
+# Docs: https://packaging.python.org/en/latest/guides/writing-pyproject-toml/
+[project]
+name = "protein-ml-pipeline"
+version = "0.1.0"
+description = "Predict protein solubility and thermostability from sequence using ESM-2 embeddings."
+readme = "README.md"
+authors = [
+    { name = "Adam Huff", email = "255939572+adamhuffds@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+# Runtime dependencies: what the package needs to run. Empty until step 2.
+dependencies = []
+
+# uv's own build backend turns src/protein_ml_pipeline into an installable package.
+# Docs: https://docs.astral.sh/uv/concepts/build-backend/
+[build-system]
+requires = ["uv_build>=0.12.21,<0.13.0"]
+build-backend = "uv_build"
+
+# PEP 735 dependency groups: dev-only tools that are never shipped with the package.
+# Modern replacement for requirements-dev.txt and for abusing [project.optional-dependencies].
+# Docs: https://docs.astral.sh/uv/concepts/projects/dependencies/#development-dependencies
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+# Docs: https://docs.pytest.org/en/stable/reference/customize.html#pyproject-toml
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# -ra: print a one-line reason for every non-passing test (skips, xfails, errors) in the summary.
+# --import-mode=importlib: pytest's recommended mode for new projects; it imports test files
+#   without prepending their folders to sys.path, so tests can only see the *installed*
+#   package. That catches packaging mistakes instead of hiding them.
+#   Docs: https://docs.pytest.org/en/stable/explanation/pythonpath.html#import-modes
+addopts = ["-ra", "--import-mode=importlib"]

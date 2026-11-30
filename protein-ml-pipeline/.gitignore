@@ -1,0 +1,23 @@
+# Python bytecode and build output
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.egg-info/
+
+# Virtual environment (rebuilt from uv.lock with `uv sync`; never committed)
+.venv/
+
+# Tool caches
+.pytest_cache/
+
+# Secrets: commit .env.example, never .env
+.env
+
+# Downloaded datasets and generated artefacts
+data/
+mlruns/
+docs/
+
+# Notebook scratch state
+.ipynb_checkpoints/
