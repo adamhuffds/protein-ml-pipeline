@@ -10,7 +10,12 @@ authors = [
 ]
 requires-python = ">=3.12"
 # Runtime dependencies: what the package needs to run. Empty until step 2.
-dependencies = []
+dependencies = [
+    "httpx>=0.29.0",
+    "pandas>=3.1.2",
+    "psycopg[binary]>=3.3.9",
+    "pydantic-settings>=2.16.3",
+]
 
 # uv's own build backend turns src/protein_ml_pipeline into an installable package.
 # Docs: https://docs.astral.sh/uv/concepts/build-backend/
