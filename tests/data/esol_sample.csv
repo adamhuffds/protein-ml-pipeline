@@ -1,0 +1,7 @@
+JW_ID,ECK number,B number,Gene name K-12,Locus name K-12,Synonyms of locus names K-12,Solubility (%),Yield (uM),Yield (ug/ml),Minus Sol (%),TF Sol (%),GroE Sol (%),KJE Sol (%),Minus Yield (uM),TF Yield (uM),GroE Yield (uM),KJE Yield (uM),Minus Yield (ug/ml),TF Yield (ug/ml),GroE Yield (ug/ml),KJE Yield (ug/ml),Calculated MW (kDa),Calculated pI,Type of gene product,Gene product description,Cell location,Structure (PDB) ID,SCOP assignment
+JW0002,ECK0003,b0003,thrB,thrB,,32,2.3,78,,,,,,,,,,,,,33.6,6.2,e,homoserine kinase,Cytoplasmic,,"54211; Ribosomal protein S5 domain 2-like, variant"
+JW0003,ECK0004,b0004,thrC,thrC,,18,,,46.53,45.8,83.44,63.61,,,,,,,,,47.056,5.71,e,threonine synthase,Cytoplasmic,,
+JW0004,ECK0005,b0005,yaaX,yaaX,,,,,,,,,,,,,,,,,10.2,9.1,o,predicted protein,Periplasmic,,
+JW0005,ECK0006,b0006,yaaA,yaaA,,147,,,,,,,,,,,,,,,29.7,5.4,o,predicted protein,Cytoplasmic,,
+JW0613,ECK0614,b0621,dcuC,dcuC,,7,,,,,,,,,,,,,,,16.5,9.3,t,anaerobic C4-dicarboxylate transport,Inner membrane,,
+JW0616,ECK0614,b0621,dcuC,dcuC,,4,,,,,,,,,,,,,,,38.9,9.3,t,anaerobic C4-dicarboxylate transport,Inner membrane,,

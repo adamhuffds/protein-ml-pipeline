@@ -1,0 +1,7 @@
+Entry	Gene Names (ordered locus)	Gene Names (primary)	Protein names	Organism	Length	Sequence
+P00393	b1109 JW1095	ndh	NADH dehydrogenase	Escherichia coli (strain K12)	19	MTTPLKKIVIVGGGAGGLE
+P00448	b3908 JW3879	sodA	Superoxide dismutase [Mn]	Escherichia coli (strain K12)	20	MSYTLPSLPYAYDALEPHFD
+P00579	b3067 JW3039	rpoD	RNA polymerase sigma factor RpoD	Escherichia coli (strain K12)	18	MEQNPQSQLKLLVTRGK
+P0TEST1	b0621 b0622 JW0613	dcuC	Anaerobic C4-dicarboxylate transporter	Escherichia coli (strain K12)	12	MLVFIELLKQAG
+P0TEST2		yzzZ	Uncharacterized protein	Escherichia coli (strain K12)	10	MKKLAVSLLA
+P0TEST3	b9999	yqqQ	Deleted entry	Escherichia coli (strain K12)		

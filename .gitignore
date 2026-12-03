@@ -14,10 +14,12 @@ dist/
 # Secrets: commit .env.example, never .env
 .env
 
-# Downloaded datasets and generated artefacts
-data/
-mlruns/
-docs/
+# Downloaded datasets and generated artefacts.
+# Leading slash anchors each pattern to the repo root: a bare `data/` also matches
+# tests/data/, which silently excluded the committed eSOL test fixture.
+/data/
+/mlruns/
+/docs/
 
 # Notebook scratch state
 .ipynb_checkpoints/
