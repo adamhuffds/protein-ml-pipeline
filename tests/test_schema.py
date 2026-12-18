@@ -7,7 +7,12 @@ from protein_ml_pipeline.db import apply_schema, read_schema_sql
 
 # Everything the pipeline reads or writes. Named explicitly so that deleting an object
 # from schema.sql by accident fails a test instead of surfacing later as a missing table.
-EXPECTED_TABLES = {"esol_measurements", "uniprot_proteins", "uniprot_locus_names"}
+EXPECTED_TABLES = {
+    "esol_measurements",
+    "uniprot_proteins",
+    "uniprot_locus_names",
+    "protparam_features",
+}
 EXPECTED_VIEWS = {"esol_with_sequence"}
 
 

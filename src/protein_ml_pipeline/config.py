@@ -84,6 +84,18 @@ class Settings(BaseSettings):
                 self.data_dir = root / self.data_dir
         return self
 
+    # The ESM-2 checkpoint to embed with, as a HuggingFace model id. Settings rather than
+    # a literal so that comparing checkpoints is a configuration change, not an edit.
+    # Weights are cached under ~/.cache/huggingface on first use.
+    # Sizes: t6_8M (320 dims) is the one to develop against; t33_650M (1280) is the
+    # standard research checkpoint but far slower on CPU. t36_3B and t48_15B are out of
+    # reach without a GPU.
+    esm_checkpoint: str = "facebook/esm2_t6_8M_UR50D"
+
+    # Sequences per forward pass. Larger is faster until memory becomes the limit; 8 is
+    # comfortable on CPU for proteins of ~300 residues.
+    esm_batch_size: int = 8
+
     @property
     def esol_csv(self) -> Path:
         """The eSOL release as downloaded and unzipped.

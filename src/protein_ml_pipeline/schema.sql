@@ -119,6 +119,89 @@ CREATE INDEX IF NOT EXISTS uniprot_locus_names_locus_name_idx
 
 
 -- ---------------------------------------------------------------------------
+-- ProtParam features: the step 3 baseline, computed from each UniProt sequence.
+--
+-- Keyed on accession because every column is a function of the sequence alone, with
+-- no label involved. That keeps label cleaning (clipping, averaging, filtering) out of
+-- this table: it lives in dataset.py, where the choices are visible in code.
+--
+-- Written by protein_ml_pipeline.features.protparam, which replaces the whole table on
+-- every run. Proteins containing a residue outside the standard 20 (X, U) have no row:
+-- ProtParam cannot score them.
+--
+-- Docs: https://biopython.org/docs/latest/api/Bio.SeqUtils.ProtParam.html
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS protparam_features (
+    accession          text PRIMARY KEY
+                       REFERENCES uniprot_proteins (accession) ON DELETE CASCADE,
+    length             integer          NOT NULL,
+    molecular_weight   double precision NOT NULL,  -- Da, average isotopic masses
+    isoelectric_point  double precision NOT NULL,
+    charge_ph7         double precision NOT NULL,  -- net charge at pH 7.0
+    gravy              double precision NOT NULL,  -- Kyte-Doolittle mean hydropathy
+    aromaticity        double precision NOT NULL,  -- fraction F + W + Y
+    instability_index  double precision NOT NULL,  -- Guruprasad 1990; > 40 = unstable
+    -- Fractions of residues that favour each structure. The residue sets overlap
+    -- (L counts towards helix and sheet), so the three need not sum to 1.
+    helix_fraction     double precision NOT NULL,
+    turn_fraction      double precision NOT NULL,
+    sheet_fraction     double precision NOT NULL,
+    -- Amino-acid composition, as fractions summing to 1.
+    frac_a double precision NOT NULL, frac_c double precision NOT NULL,
+    frac_d double precision NOT NULL, frac_e double precision NOT NULL,
+    frac_f double precision NOT NULL, frac_g double precision NOT NULL,
+    frac_h double precision NOT NULL, frac_i double precision NOT NULL,
+    frac_k double precision NOT NULL, frac_l double precision NOT NULL,
+    frac_m double precision NOT NULL, frac_n double precision NOT NULL,
+    frac_p double precision NOT NULL, frac_q double precision NOT NULL,
+    frac_r double precision NOT NULL, frac_s double precision NOT NULL,
+    frac_t double precision NOT NULL, frac_v double precision NOT NULL,
+    frac_w double precision NOT NULL, frac_y double precision NOT NULL,
+    computed_at        timestamptz NOT NULL DEFAULT now()
+);
+
+
+-- ---------------------------------------------------------------------------
+-- ESM-2 embeddings: one pooled vector per protein per model configuration.
+--
+-- Written by protein_ml_pipeline.features.esm.
+--
+-- Stored as real[] (float32), which is what the model emits; double precision would
+-- double the size for no added information. A 1280-dimensional vector for the whole
+-- proteome is about 22 MB, so this is not a scaling problem, and an array column keeps
+-- the values readable (SELECT embedding[1:5] ...) for debugging. pgvector is
+-- deliberately not used: it is an extension to install and its value is indexed
+-- similarity search, which nothing here does -- embeddings are fetched by key and handed
+-- to scikit-learn. Revisit it if nearest-neighbour search is ever needed.
+--
+-- The key includes checkpoint, layer and pooling so that two configurations can be
+-- compared side by side instead of one silently overwriting the other.
+--
+-- Docs: https://www.postgresql.org/docs/16/arrays.html
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS esm_embeddings (
+    accession   text NOT NULL REFERENCES uniprot_proteins (accession) ON DELETE CASCADE,
+    -- The HuggingFace model id, e.g. facebook/esm2_t6_8M_UR50D.
+    checkpoint  text NOT NULL,
+    -- Which layer's hidden states were pooled. 'last' today; an integer index later if
+    -- an intermediate layer is tried, since those sometimes transfer better.
+    layer       text NOT NULL,
+    -- How per-residue vectors became one vector. 'mean' over real residues only.
+    -- Note: ESM-2 checkpoints ship no trained pooler, so transformers initialises
+    -- pooler_output randomly. Pooling by hand is not a preference here, it is required.
+    pooling     text NOT NULL,
+    dim         integer NOT NULL,
+    embedding   real[] NOT NULL,
+    computed_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (accession, checkpoint, layer, pooling)
+);
+
+-- The lookup the training script does: every row for one configuration.
+CREATE INDEX IF NOT EXISTS esm_embeddings_config_idx
+    ON esm_embeddings (checkpoint, layer, pooling);
+
+
+-- ---------------------------------------------------------------------------
 -- The modelling input: measured solubility joined to its sequence.
 --
 -- A view, not a table, so it cannot go stale behind the two tables it reads. Step 3

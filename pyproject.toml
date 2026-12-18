@@ -11,10 +11,14 @@ authors = [
 requires-python = ">=3.12"
 # Runtime dependencies: what the package needs to run. Empty until step 2.
 dependencies = [
+    "biopython>=1.88",
     "httpx>=0.29.0",
     "pandas>=3.1.2",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.3",
+    "scikit-learn>=1.10.0",
+    "torch>=2.16.0",
+    "transformers>=5.27.1",
 ]
 
 # uv's own build backend turns src/protein_ml_pipeline into an installable package.
@@ -30,6 +34,28 @@ build-backend = "uv_build"
 dev = [
     "pytest>=9.2.0",
 ]
+
+# PyTorch is published on its own indexes, one per hardware backend. The default PyPI
+# wheel for Linux is built against CUDA, which drags in several gigabytes of NVIDIA
+# packages that are useless without an NVIDIA GPU. This machine has none, and ESM-2
+# inference here is CPU-only, so torch is pinned to PyTorch's CPU-only index.
+#
+# explicit = true means this index is used *only* for the packages mapped to it below.
+# Without it, uv would search this index for every dependency, which both slows
+# resolution and risks resolving an unrelated package from the wrong place.
+#
+# Docs: https://docs.astral.sh/uv/guides/integration/pytorch/
+#       https://docs.astral.sh/uv/concepts/indexes/
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+# Maps the torch package to the index above. transformers and everything else still
+# come from PyPI.
+# Docs: https://docs.astral.sh/uv/concepts/projects/dependencies/#index
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
 
 # Docs: https://docs.pytest.org/en/stable/reference/customize.html#pyproject-toml
 [tool.pytest.ini_options]

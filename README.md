@@ -31,7 +31,60 @@ uv run python -m protein_ml_pipeline.ingest.esol      # load the eSOL solubility
 uv run python -m protein_ml_pipeline.ingest.uniprot   # fetch and load UniProt sequences
 ```
 
-Both are idempotent, so re-running them is safe. The UniProt step downloads the *E. coli*
+Then compute the baseline features and check the cleaned training set:
+
+```bash
+uv run python -m protein_ml_pipeline.features.protparam   # ProtParam features for every protein
+uv run python -m protein_ml_pipeline.dataset              # print the label-cleaning report
+```
+
+All of these are idempotent, so re-running them is safe.
+
+## Baseline model
+
+```bash
+uv run python -m protein_ml_pipeline.train   # compare the baseline models
+```
+
+Three models on the 30 ProtParam features, 3,062 proteins, 20% held back as a test set:
+
+| Model | Test MAE | Test RMSE | Test R² |
+| --- | ---: | ---: | ---: |
+| Predict the mean | 29.2 | 32.5 | 0.00 |
+| Ridge regression | 21.6 | 25.9 | 0.36 |
+| Random forest | 19.7 | 24.0 | 0.45 |
+
+MAE and RMSE are in percentage points of solubility, against a target whose standard
+deviation is 32 points.
+
+**These scores are optimistic.** The split is random, so near-identical homologues appear
+in both halves and the model is partly rewarded for recognising relatives. A
+sequence-identity cluster split replaces it in a later step, and the scores will fall.
+They are a floor for the ESM-2 embeddings to beat, not a claim about unseen proteins.
+
+## ESM-2 embeddings
+
+```bash
+uv run python -m protein_ml_pipeline.features.esm        # embed the proteome (~12 min, 8M checkpoint)
+uv run python -m protein_ml_pipeline.train --features all # compare every feature set
+```
+
+Each protein's residue vectors are averaged into one vector, excluding the `<cls>`,
+`<eos>` and `<pad>` tokens. ESM-2 ships no trained pooler, so `pooler_output` is a
+randomly initialised layer and cannot be used.
+
+Compared on the same 3,062 proteins and the same split, by cross-validated R²:
+
+| Features | Ridge | Random forest |
+| --- | ---: | ---: |
+| ProtParam (30) | **0.390** | **0.433** |
+| ESM-2 `t6_8M` (320) | 0.334 | 0.372 |
+| Both concatenated (350) | 0.348 | 0.429 |
+
+**The small checkpoint loses to the hand-built features and adds nothing when combined
+with them.** This is a claim about `esm2_t6_8M`, the smallest ESM-2 — 6 layers and about
+1% of the 650M checkpoint's parameters — not about protein language models in general.
+The larger checkpoints are the open question; the blocker is CPU time. The UniProt step downloads the *E. coli*
 K-12 proteome once and caches it under `data/raw/`; pass `--refresh` to fetch it again.
 
 The result is the `esol_with_sequence` view: **3,133 proteins** with both a measured
@@ -163,6 +216,29 @@ names" field, so the join to eSOL is a plain equality.
 
 The primary key is (`accession`, `locus_name`).
 
+### `protparam_features`
+
+The baseline features, computed by Biopython's
+[ProtParam](https://biopython.org/docs/latest/api/Bio.SeqUtils.ProtParam.html) from each
+`uniprot_proteins` sequence: 4,393 rows, keyed on `accession`. Every column depends on
+the sequence alone, never on a label. The table is rebuilt from scratch on every run.
+The 10 proteins containing a residue outside the standard 20 (selenocysteine `U` or
+unknown `X`) have no row.
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `accession` | text, **primary key** | The protein, referencing `uniprot_proteins.accession`. |
+| `length` | integer | Number of residues. |
+| `molecular_weight` | double | Molecular weight in **Da** (eSOL's `calculated_mw_kda` is in kDa). |
+| `isoelectric_point` | double | Predicted pI. |
+| `charge_ph7` | double | Predicted net charge at pH 7.0. |
+| `gravy` | double | Grand average of hydropathy: mean Kyte–Doolittle score. Positive means hydrophobic. |
+| `aromaticity` | double | Fraction of residues that are F, W or Y. |
+| `instability_index` | double | Guruprasad et al. (1990) instability index. Above 40 predicts a protein that is unstable *in vivo*. |
+| `helix_fraction`, `turn_fraction`, `sheet_fraction` | double | Fraction of residues that favour helix (V I Y F W L), turn (N P G S) or sheet (E M A L). The sets overlap, so the three need not sum to 1. |
+| `frac_a` … `frac_y` | double | Amino-acid composition: 20 columns, one per standard residue, as fractions summing to 1. |
+| `computed_at` | timestamptz | When the row was computed. |
+
 ### `esol_with_sequence` (view)
 
 The modelling input: each measured eSOL protein joined to its UniProt sequence through
@@ -175,8 +251,26 @@ The modelling input: each measured eSOL protein joined to its UniProt sequence t
 | `accession`, `protein_name`, `organism`, `sequence_length`, `sequence` | `uniprot_proteins` | As above. |
 
 A protein can appear more than once: `b0621` and `b2094` each have two measured clones
-that share one sequence. Which clone to keep is a step 3 modelling decision, so the view
-does not de-duplicate.
+that share one sequence. The view does not de-duplicate; `dataset.py` does, as
+described next.
+
+### The training set (built in Python, not stored)
+
+`protein_ml_pipeline.dataset` joins the view to `protparam_features` and cleans the
+labels in four visible steps. On the current data:
+
+| Step | Rule | Rows |
+| --- | --- | ---: |
+| Start | Labelled rows in `esol_with_sequence` | 3,133 |
+| 1 | Drop sequences with no features (an `X` residue) | −3 |
+| 2 | Drop rows whose published MW differs from the sequence's by more than 5%: eSOL measured a different construct | −52 |
+| 3 | Drop sequences longer than 1,024 residues (ESM-2's context limit, applied here so every feature set trains on the same rows) | −16 |
+| 4 | Clip solubility at 100% | 223 clipped |
+| 5 | Average sequences with more than one measurement | −0 |
+| Result | One row per sequence, target column `solubility` | 3,062 |
+
+All four duplicate clones (`dcuC` and `gatA`) are dropped at step 2, not averaged: each
+clone is a different construct, and none matches the full UniProt sequence.
 
 ## Documentation
 
