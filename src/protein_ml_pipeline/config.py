@@ -68,21 +68,36 @@ class Settings(BaseSettings):
     # the command was run from.
     data_dir: Path = Path("data")
 
+    # Where the trained model artefact is written. Also gitignored: the fitted forest
+    # pickles to over 100 MB, which exceeds GitHub's per-file limit, and fitting it takes
+    # about a second — so the repository ships the code that builds it, not the artefact.
+    # A committed model would also go stale silently the moment the features or the
+    # cleaning rules changed.
+    model_dir: Path = Path("models")
+
     @model_validator(mode="after")
-    def _anchor_relative_data_dir(self) -> "Settings":
-        """Resolve a relative data_dir against the project root, not the shell's cwd.
+    def _anchor_relative_paths(self) -> "Settings":
+        """Resolve relative directories against the project root, not the shell's cwd.
 
         Without this, `uv run python -m ...ingest.esol` from a subdirectory looks for
         `./data/raw/esol/esol.csv` there and reports a missing file. An absolute DATA_DIR
-        is left exactly as given.
+        or MODEL_DIR is left exactly as given.
 
         Docs: https://docs.pydantic.dev/latest/concepts/validators/#model-validators
         """
+        root = find_project_root()
+        if root is None:
+            return self
         if not self.data_dir.is_absolute():
-            root = find_project_root()
-            if root is not None:
-                self.data_dir = root / self.data_dir
+            self.data_dir = root / self.data_dir
+        if not self.model_dir.is_absolute():
+            self.model_dir = root / self.model_dir
         return self
+
+    @property
+    def model_path(self) -> Path:
+        """The trained model artefact, written by `train.py --save`."""
+        return self.model_dir / "solubility.joblib"
 
     # The ESM-2 checkpoint to embed with, as a HuggingFace model id. Settings rather than
     # a literal so that comparing checkpoints is a configuration change, not an edit.

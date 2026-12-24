@@ -18,6 +18,7 @@ dist/
 # Leading slash anchors each pattern to the repo root: a bare `data/` also matches
 # tests/data/, which silently excluded the committed eSOL test fixture.
 /data/
+/models/
 /mlruns/
 /docs/
 

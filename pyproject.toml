@@ -12,6 +12,7 @@ requires-python = ">=3.12"
 # Runtime dependencies: what the package needs to run. Empty until step 2.
 dependencies = [
     "biopython>=1.88",
+    "fastapi[standard]>=0.168.4",
     "httpx>=0.29.0",
     "pandas>=3.1.2",
     "psycopg[binary]>=3.3.9",

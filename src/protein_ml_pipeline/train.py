@@ -55,6 +55,7 @@ from .dataset import (
 )
 from .db import connect
 from .features.protparam import FEATURE_COLUMNS
+from .model import SavedModel, save_model
 
 logger = logging.getLogger(__name__)
 
@@ -259,6 +260,17 @@ def main(argv: list[str] | None = None) -> None:
         "--checkpoint",
         help="HuggingFace model id for the embeddings, overriding esm_checkpoint",
     )
+    parser.add_argument(
+        "--save",
+        action="store_true",
+        help="after comparing, fit the serving model on every row and save the artefact",
+    )
+    parser.add_argument(
+        "--save-model",
+        choices=("ridge", "random_forest"),
+        default="random_forest",
+        help="which model to save for serving (default: random_forest, the best so far)",
+    )
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -313,6 +325,52 @@ def main(argv: list[str] | None = None) -> None:
         "with a sequence-identity cluster split.",
         round(len(dataset) * TEST_SIZE),
     )
+
+    if args.save:
+        save_serving_model(dataset, combined, args.save_model)
+
+
+def save_serving_model(
+    dataset: pd.DataFrame, results: pd.DataFrame, model_name: str
+) -> None:
+    """Fit the serving model on every row and write the artefact.
+
+    **Fitted on all rows, not on the training split.** The scores above came from
+    cross-validation and a held-out test set, which is how an honest estimate is
+    produced; but once that estimate exists there is no reason to ship a model that saw
+    only 80% of the data. The metrics travel with the artefact so the two cannot be
+    confused.
+
+    **Always the ProtParam features.** Serving one of the embedding models would mean
+    torch and transformers inside the API container, hundreds of megabytes to run a
+    random forest, and a prediction path that needs a GPU-era dependency to score a
+    pasted sequence. The ProtParam features are also the ones that won.
+    """
+    X, y = feature_matrix(dataset, FEATURE_COLUMNS)
+    pipeline = make_models()[model_name]
+    pipeline.fit(X, y)
+
+    scored = results[(results["features"] == "protparam") & (results["model"] == model_name)]
+    metrics = (
+        {
+            column: float(scored.iloc[0][column])
+            for column in ("cv_mae", "cv_r2", "cv_r2_sd", "test_mae", "test_r2")
+        }
+        if not scored.empty
+        else {}
+    )
+
+    path = save_model(
+        SavedModel(
+            pipeline=pipeline,
+            feature_columns=tuple(FEATURE_COLUMNS),
+            target=TARGET,
+            model_name=model_name,
+            n_training_rows=len(dataset),
+            metrics=metrics,
+        )
+    )
+    logger.info("serving model ready at %s", path)
 
 
 if __name__ == "__main__":
