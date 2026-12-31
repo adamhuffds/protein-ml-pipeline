@@ -74,6 +74,33 @@ uv run python -m protein_ml_pipeline.dataset              # print the label-clea
 
 All of these are idempotent, so re-running them is safe.
 
+## Notebooks
+
+Two notebooks walk through the analysis that produced the pipeline, in order.
+
+```bash
+uv sync --group notebook    # ipykernel, matplotlib, seaborn (not installed by default)
+```
+
+Then open them in VSCode or any Jupyter front end and select the project's `.venv`.
+
+| Notebook | What it covers |
+| --- | --- |
+| `01-data-and-cleaning-decisions.ipynb` | The SQL join, then each cleaning rule derived and applied in pandas: non-standard residues, the molecular-weight cross-check, the length cutoff, clipping, duplicate clones |
+| `02-model-training-and-evaluation.ipynb` | The three models built in scikit-learn, why each is there, cross-validation against a single split, residual analysis, feature importance, and the ESM-2 comparison |
+
+The analysis is worked through in plain pandas and scikit-learn, so each decision is
+visible rather than hidden behind a function call. Both notebooks close by packaging their
+rules into the module that runs them in production, and asserting the two agree:
+
+```
+The module reproduces this notebook exactly.
+train.py reproduces this notebook exactly.
+```
+
+If they ever drift apart, that cell fails loudly instead of the notebook quietly becoming
+fiction.
+
 ## Baseline model
 
 ```bash

@@ -35,6 +35,11 @@ build-backend = "uv_build"
 dev = [
     "pytest>=9.2.0",
 ]
+notebook = [
+    "ipykernel>=7.4.0",
+    "matplotlib>=3.11.2",
+    "seaborn>=0.13.2",
+]
 
 # PyTorch is published on its own indexes, one per hardware backend. The default PyPI
 # wheel for Linux is built against CUDA, which drags in several gigabytes of NVIDIA
