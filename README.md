@@ -80,21 +80,29 @@ All of these are idempotent, so re-running them is safe.
 uv run python -m protein_ml_pipeline.train   # compare the baseline models
 ```
 
-Three models on the 30 ProtParam features, 3,062 proteins, 20% held back as a test set:
+Three models on the 30 ProtParam features, 3,062 proteins, 5-fold cross-validation:
 
-| Model | Test MAE | Test RMSE | Test R² |
+| Model | CV MAE | CV R² | R² spread across folds |
 | --- | ---: | ---: | ---: |
-| Predict the mean | 29.2 | 32.5 | 0.00 |
-| Ridge regression | 21.6 | 25.9 | 0.36 |
-| Random forest | 19.7 | 24.0 | 0.45 |
+| Predict the mean | 28.4 | -0.004 | 0.004 |
+| Ridge regression | 20.6 | 0.390 | 0.023 |
+| Random forest | 19.8 | **0.433** | 0.030 |
 
-MAE and RMSE are in percentage points of solubility, against a target whose standard
-deviation is 32 points.
+MAE is in percentage points of solubility, against a target whose standard deviation is
+32 points.
+
+**Every score in this README is cross-validated**, not taken from the held-out test split.
+A single 613-protein split moves by several points on its own: dropping 16 rows once
+shifted test R² from 0.406 to 0.363 while cross-validated R² *rose* from 0.374 to 0.390.
+Averaging five folds gives a tighter estimate, and the model comparisons below turn on
+differences smaller than the noise in one split.
 
 **These scores are optimistic.** The split is random, so near-identical homologues appear
-in both halves and the model is partly rewarded for recognising relatives. A
-sequence-identity cluster split replaces it in a later step, and the scores will fall.
-They are a floor for the ESM-2 embeddings to beat, not a claim about unseen proteins.
+in both halves and the model is partly rewarded for recognising relatives. Cross-validation
+does not fix this — the folds are random too, so it is a more precise estimate of the same
+optimistic quantity. A sequence-identity cluster split (MMseqs2) would measure the real
+figure and was dropped from scope; it is the largest known gap in this project, and the
+scores would fall. They are not a claim about unseen proteins.
 
 ## ESM-2 embeddings
 

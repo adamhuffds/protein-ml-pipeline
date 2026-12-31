@@ -18,8 +18,12 @@ XGBoost is deliberately absent: the plan admits it only if it earns its place ov
 
 **The scores from this module are optimistic.** The split is random, so near-identical
 homologues sit in both halves and the model gets credit for recognising relatives rather
-than for learning solubility. Step 5 replaces this with a split by sequence-identity
-cluster. The numbers here are a floor to beat, not a claim about new proteins.
+than for learning solubility. A split by sequence-identity cluster (MMseqs2) would
+measure the real figure; it was dropped from scope and is the project's largest known
+gap. The numbers here are a floor to beat, not a claim about new proteins.
+
+**Compare feature sets on `cv_r2`, never `test_r2`.** One 613-protein split moves by
+several points on its own, which is larger than the differences being compared.
 
 Docs: https://scikit-learn.org/stable/modules/compose.html#pipeline
       https://scikit-learn.org/stable/modules/cross_validation.html
@@ -321,8 +325,8 @@ def main(argv: list[str] | None = None) -> None:
     logger.warning(
         "compare feature sets on cv_r2, not test_r2: a single %d-protein test split "
         "moves by several points on its own. And all of these are optimistic, because "
-        "the split is random and homologues appear in both halves; step 5 replaces it "
-        "with a sequence-identity cluster split.",
+        "the split is random and homologues appear in both halves. A sequence-identity "
+        "cluster split would measure the real figure; it is not built (see README).",
         round(len(dataset) * TEST_SIZE),
     )
 
