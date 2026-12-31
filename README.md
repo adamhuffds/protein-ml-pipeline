@@ -24,6 +24,40 @@ sudo -u postgres createdb protein_ml_test
 
 Then copy `.env.example` to `.env` and set both connection URLs. `.env` is gitignored.
 
+## Getting the raw data
+
+The raw datasets are **not committed** — download them yourself. Only eSOL needs doing by
+hand; UniProt is fetched automatically by the ingest step below.
+
+### eSOL
+
+1. Open the [eSOL data page](https://dbarchive.biosciencedbc.jp/en/esol/data-1.html).
+2. Download **`esol.zip`** (192 KB).
+3. Extract it and put the CSV at **`data/raw/esol/esol.csv`**, creating the directories if
+   they do not exist. That exact path is what the loader reads; it is set by `esol_csv` in
+   `src/protein_ml_pipeline/config.py` if you would rather keep the data elsewhere.
+
+Check you have the right file before loading it:
+
+```bash
+wc -l data/raw/esol/esol.csv   # 4133 — 4,132 entries plus the header
+sha256sum data/raw/esol/esol.csv
+# dfb04bdd0b7de1c0b0c51940c09390e93216adaef88fd297b1707aec8aea7068
+```
+
+The checksum is for the release used here, dated 2012-08-06. A different digest means the
+`LATEST` archive has been updated since: the loader will still run, but the row counts
+quoted throughout this README may not reproduce exactly.
+
+eSOL is CC BY-SA 2.1 Japan — see [Data sources](#data-sources) for the attribution that
+must travel with it.
+
+### UniProt
+
+Nothing to do. `ingest.uniprot` pages through the UniProt REST API and caches the result
+at `data/raw/uniprot/ecoli_k12_proteome.tsv`, fetching it again only when passed
+`--refresh`.
+
 ## Data ingest
 
 ```bash
