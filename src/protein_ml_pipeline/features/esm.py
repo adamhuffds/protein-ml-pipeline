@@ -29,6 +29,7 @@ Run it with:
 
 import argparse
 import logging
+import time
 from collections.abc import Callable, Iterator
 from functools import lru_cache
 
@@ -249,6 +250,7 @@ def build_embeddings(
     checkpoint: str,
     refresh: bool = False,
     chunk_size: int = 256,
+    limit: int | None = None,
 ) -> tuple[int, int]:
     """Embed and store every protein that needs it. Returns (written, skipped).
 
@@ -264,7 +266,17 @@ def build_embeddings(
     usable = [(a, s) for a, s in pending if is_standard(s)]
     skipped = len(pending) - len(usable)
 
+    # `limit` exists to time a checkpoint before committing to the whole proteome. The
+    # larger ESM-2 models take hours on CPU, and the only honest way to decide whether a
+    # run is affordable is to measure a sample rather than extrapolate from a smaller
+    # model. Embedding a protein does not depend on any other protein, so a partial run
+    # is correct as far as it goes and a later full run resumes from it.
+    if limit is not None:
+        usable = usable[:limit]
+
     written = 0
+    residues_done = 0
+    started = time.monotonic()
     statement = _insert_statement()
     for start in range(0, len(usable), chunk_size):
         chunk = usable[start : start + chunk_size]
@@ -280,9 +292,32 @@ def build_embeddings(
             )
         conn.commit()
         written += len(chunk)
-        logger.info("ESM: stored %d/%d", written, len(usable))
+        residues_done += sum(len(sequence) for _, sequence in chunk)
+
+        # Report throughput, not just progress. This job runs for minutes to hours
+        # depending on the checkpoint, and the only way to decide whether a larger model
+        # is affordable is to watch the rate on a sample. Residues/s rather than
+        # proteins/s because cost scales with sequence length, and the remaining
+        # proteins are not the same length as the ones already done.
+        elapsed = time.monotonic() - started
+        rate = written / elapsed
+        remaining = (len(usable) - written) / rate if rate else 0
+        logger.info(
+            "ESM: stored %d/%d  (%.1f proteins/s, %.0f residues/s, ~%s remaining)",
+            written, len(usable), rate, residues_done / elapsed,
+            _duration(remaining),
+        )
 
     return written, skipped
+
+
+def _duration(seconds: float) -> str:
+    """Format a remaining time the way someone watching a long run wants to read it."""
+    if seconds < 90:
+        return f"{seconds:.0f}s"
+    if seconds < 5400:
+        return f"{seconds / 60:.0f}m"
+    return f"{seconds / 3600:.1f}h"
 
 
 def read_embeddings(
@@ -307,6 +342,12 @@ def main(argv: list[str] | None = None) -> None:
         help="recompute embeddings that are already stored, instead of resuming",
     )
     parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="embed at most this many proteins, for timing a checkpoint before a full run",
+    )
+    parser.add_argument(
         "--checkpoint",
         help="HuggingFace model id to override the configured esm_checkpoint",
     )
@@ -320,7 +361,7 @@ def main(argv: list[str] | None = None) -> None:
     with connect() as conn:
         apply_schema(conn)
         written, skipped = build_embeddings(
-            conn, embedder, checkpoint=checkpoint, refresh=args.refresh
+            conn, embedder, checkpoint=checkpoint, refresh=args.refresh, limit=args.limit
         )
 
     logger.info("done: %d embeddings stored for %s, %d skipped", written, checkpoint, skipped)

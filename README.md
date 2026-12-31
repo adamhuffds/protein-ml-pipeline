@@ -1,7 +1,26 @@
 # protein-ml-pipeline
 
-End-to-end ML system that predicts protein properties from sequence: first solubility in
-*E. coli*, then thermostability. It uses ESM-2 embeddings and scikit-learn.
+Predicts how much of an *E. coli* protein stays in solution, from its sequence alone.
+
+Postgres holds the measurements and sequences; Biopython computes 30 biophysical
+descriptors; a scikit-learn random forest predicts solubility; FastAPI serves it; a React
+page lets you paste a sequence and see the answer.
+
+**Headline result:** cross-validated R² **0.433**, mean absolute error **19.8 percentage
+points** against a target whose standard deviation is 32. Good enough to rank candidate
+constructs, not good enough to promise that any one of them will express.
+
+**The protein language model lost.** ESM-2 embeddings were tested at three checkpoint
+sizes spanning 19× in parameters. The curve is flat and none of them beats the 30
+hand-built descriptors — see [ESM-2 embeddings](#esm-2-embeddings) for the numbers and
+for the experiment that was not run.
+
+**What it is trained on, and therefore what it knows.** eSOL measurements of *E. coli*
+K-12 proteins synthesised in a chaperone-free cell-free system. That is *intrinsic*
+solubility, with nothing helping the protein fold. It is not expressibility in a living
+cell, and it says nothing about proteins from other organisms — paste a human protein and
+the model will return a number near the training mean, because it has no basis for
+anything else.
 
 ## Setup
 
@@ -89,6 +108,15 @@ Then open them in VSCode or any Jupyter front end and select the project's `.ven
 | `01-data-and-cleaning-decisions.ipynb` | The SQL join, then each cleaning rule derived and applied in pandas: non-standard residues, the molecular-weight cross-check, the length cutoff, clipping, duplicate clones |
 | `02-model-training-and-evaluation.ipynb` | The three models built in scikit-learn, why each is there, cross-validation against a single split, residual analysis, feature importance, and the ESM-2 comparison |
 
+![eSOL's published molecular weight against the weight computed from the UniProt sequence](images/mw-crosscheck.png)
+
+The clearest result of that work: eSOL's published molecular weight against the weight
+computed from the UniProt sequence. Agreement is near-perfect for 3,078 proteins and
+badly wrong for 52, with nothing in between — eSOL measured clones from the **W3110**
+strain library while the sequences here are **MG1655**, and where the two annotations
+disagree about a gene's boundaries, the clone and the UniProt entry are different
+molecules. Those 52 rows are dropped.
+
 The analysis is worked through in plain pandas and scikit-learn, so each decision is
 visible rather than hidden behind a function call. Both notebooks close by packaging their
 rules into the module that runs them in production, and asserting the two agree:
@@ -124,6 +152,15 @@ shifted test R² from 0.406 to 0.363 while cross-validated R² *rose* from 0.374
 Averaging five folds gives a tighter estimate, and the model comparisons below turn on
 differences smaller than the noise in one split.
 
+![Out-of-fold predictions against measured solubility, and feature correlations](images/predicted-vs-measured.png)
+![What the features see](images/feature-correlations.png)
+
+**The model regresses towards the mean.** Proteins measured near 0% are predicted around
+25%, and those near 100% around 70% — expected behaviour for a squared-error model on
+features that only weakly determine the target, but it means the extremes are
+systematically understated. The features it leans on are the ones a protein chemist would
+name: size first, then charged residues helping and bulky hydrophobics hurting.
+
 **These scores are optimistic.** The split is random, so near-identical homologues appear
 in both halves and the model is partly rewarded for recognising relatives. Cross-validation
 does not fix this — the folds are random too, so it is a more precise estimate of the same
@@ -134,26 +171,56 @@ scores would fall. They are not a claim about unseen proteins.
 ## ESM-2 embeddings
 
 ```bash
-uv run python -m protein_ml_pipeline.features.esm        # embed the proteome (~12 min, 8M checkpoint)
-uv run python -m protein_ml_pipeline.train --features all # compare every feature set
+# embed the proteome with a checkpoint (~7 min for 35M on 8 CPU threads)
+uv run python -m protein_ml_pipeline.features.esm --checkpoint facebook/esm2_t12_35M_UR50D
+uv run python -m protein_ml_pipeline.train --features all --checkpoint facebook/esm2_t12_35M_UR50D
 ```
+
+Embeddings are keyed on `(accession, checkpoint, layer, pooling)`, so each checkpoint
+lands alongside the others rather than replacing them, and a run resumes where it
+stopped. `--limit N` embeds a sample first, for timing a larger checkpoint before
+committing to it; progress is logged with a rate and an estimate of time remaining.
 
 Each protein's residue vectors are averaged into one vector, excluding the `<cls>`,
 `<eos>` and `<pad>` tokens. ESM-2 ships no trained pooler, so `pooler_output` is a
 randomly initialised layer and cannot be used.
 
-Compared on the same 3,062 proteins and the same split, by cross-validated R²:
+Three checkpoints were run, spanning 19× in parameters. Compared on the same 3,062
+proteins and the same split, by cross-validated R²:
 
-| Features | Ridge | Random forest |
-| --- | ---: | ---: |
-| ProtParam (30) | **0.390** | **0.433** |
-| ESM-2 `t6_8M` (320) | 0.334 | 0.372 |
-| Both concatenated (350) | 0.348 | 0.429 |
+| Features | Dim | Ridge | Random forest |
+| --- | ---: | ---: | ---: |
+| ProtParam descriptors | 30 | **0.390** | **0.433** |
+| ESM-2 `t6_8M` | 320 | 0.334 | 0.372 |
+| ESM-2 `t12_35M` | 480 | 0.284 | 0.357 |
+| ESM-2 `t30_150M` | 640 | 0.265 | 0.374 |
+| ESM-2 `t6_8M` + descriptors | 350 | 0.348 | 0.429 |
+| ESM-2 `t30_150M` + descriptors | 670 | 0.274 | 0.432 |
 
-**The small checkpoint loses to the hand-built features and adds nothing when combined
-with them.** This is a claim about `esm2_t6_8M`, the smallest ESM-2 — 6 layers and about
-1% of the 650M checkpoint's parameters — not about protein language models in general.
-The larger checkpoints are the open question; the blocker is CPU time. The UniProt step downloads the *E. coli*
+**Scaling the checkpoint does nothing here.** The random forest scores 0.372, 0.357 and
+0.374 as the model grows from 8M to 150M parameters — a change of 0.002 across 19×, well
+inside the fold-to-fold spread of ~0.03. No embedding set reaches the 30 hand-built
+descriptors, and concatenating never beats the descriptors alone.
+
+Ridge shows the only real trend, and it points down: 0.334 → 0.284 → 0.265. Adding
+hundreds of weakly-informative columns under a single penalty drowns out 30 good ones.
+The forest, which chooses features per split, is unaffected.
+
+Verified not to be a wiring bug three ways: the mean-predicting baseline scores
+identically across every feature set (so the rows and split really are shared), ridge on
+embeddings reaches 0.265 rather than ~0 (so the vectors are not misaligned), and each
+embedding width matches its checkpoint's `hidden_size`.
+
+**What this does not test is layer choice.** All of these are the last hidden layer,
+mean-pooled. The final layer of a masked-language model is the most specialised toward
+predicting masked residues, and the representations useful for downstream property
+prediction are often nearer the middle — an effect that grows with depth. That would
+explain a flat scaling curve, and it is the experiment this project did not run. The 650M
+checkpoint was skipped: three flat points across 19× make capacity an unlikely
+explanation.
+
+It is also worth saying the baseline is not a strawman. Charge, hydrophobicity, size and
+composition are close to the actual physics of what keeps a protein in solution. The UniProt step downloads the *E. coli*
 K-12 proteome once and caches it under `data/raw/`; pass `--refresh` to fetch it again.
 
 The result is the `esol_with_sequence` view: **3,133 proteins** with both a measured
@@ -195,6 +262,34 @@ business declaring what a sequence is.
 The UI is Vite, React and TypeScript with [Mantine](https://mantine.dev) components. Its
 dev server proxies `/api` to the backend, so the browser sees a single origin and
 cross-origin rules never apply during development.
+
+## What this model can and cannot do
+
+Two tests make the limits concrete.
+
+**Maltose-binding protein**, the standard solubility tag, measures 96% in eSOL. The model
+predicts 71% on the mature sequence. It is directionally right and systematically
+understated — the model regresses towards the mean, because when features only weakly
+determine a target, predicting nearer the middle minimises squared error. The extremes
+are exactly where a user wants confidence, and exactly where the model hedges.
+
+**Myelin basic protein**, a human protein, returns about 55% — essentially the training
+mean of 48.5%. Nothing in the model detects that the input is out of domain, and nothing
+realistically could from sequence alone. A plausible-looking number is the failure mode
+to watch for.
+
+Known limitations, in rough order of how much they matter:
+
+1. **The split is random**, so near-identical homologues sit in both halves and every
+   score here is optimistic. A sequence-identity cluster split (MMseqs2) would measure
+   the real figure. Not built — this is the largest gap in the project.
+2. **No out-of-domain detection.** *E. coli* K-12 only.
+3. **8% of the training target sits on a clipped ceiling** at exactly 100%, so part of
+   the range is an assay artefact rather than a measurement.
+4. **The 1,024-residue cutoff removes hard cases** — those proteins average 27.9%
+   solubility against 49.2% for those kept. It exists so the descriptors and the
+   embeddings train on identical rows.
+5. **One assay, one organism, one laboratory.**
 
 ## Data sources
 
