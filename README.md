@@ -90,6 +90,43 @@ K-12 proteome once and caches it under `data/raw/`; pass `--refresh` to fetch it
 The result is the `esol_with_sequence` view: **3,133 proteins** with both a measured
 solubility and a sequence.
 
+## Prediction service
+
+```bash
+uv run python -m protein_ml_pipeline.train --features protparam --save  # fit on every row, write models/
+uv run fastapi dev src/protein_ml_pipeline/api.py                       # API on :8000
+cd frontend && npm run dev                                              # UI on :5173
+```
+
+Open <http://localhost:5173> to paste a sequence, or <http://127.0.0.1:8000/docs> for the
+API documentation generated from the pydantic models.
+
+| Endpoint | Returns |
+| --- | --- |
+| `POST /api/predict` | Predicted solubility, the 30 features behind it, and any warnings |
+| `GET /api/model` | Metrics, training size, and the caveats they carry |
+| `GET /api/health` | Whether the process is up, and whether a model is loaded |
+| `GET /api/examples` | Six measured proteins spanning the range, for comparison |
+
+**The prediction path touches neither the database nor PyTorch.** A sequence becomes
+ProtParam features becomes a number, in process. Postgres serves only the example
+proteins, and its absence empties that one endpoint rather than breaking the service.
+
+The fitted model is not committed. The random forest pickles to 105 MB — above GitHub's
+limit — and a pickle is bound to the scikit-learn version that wrote it, so `--save`
+regenerates it locally in seconds. `models/` is gitignored.
+
+**Pasted DNA is flagged, not rejected.** A, C, G, T and U are one-letter amino-acid codes
+as well as nucleotide codes, so a nucleotide sequence passes every protein validation
+there is and comes back with a confident, meaningless number. Any sequence of 20 or more
+residues drawn only from those five letters is called out — a real protein of that
+composition has a probability around 1e-14 — but still scored, because the model has no
+business declaring what a sequence is.
+
+The UI is Vite, React and TypeScript with [Mantine](https://mantine.dev) components. Its
+dev server proxies `/api` to the backend, so the browser sees a single origin and
+cross-origin rules never apply during development.
+
 ## Data sources
 
 | Source | Provides | Licence |
