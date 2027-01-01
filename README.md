@@ -472,8 +472,3 @@ labels in four visible steps. On the current data:
 
 All four duplicate clones (`dcuC` and `gatA`) are dropped at step 2, not averaged: each
 clone is a different construct, and none matches the full UniProt sequence.
-
-## Documentation
-
-`docs/build-log.md` records how each build step was done and why, with every command's
-flags explained and links to the official documentation.
