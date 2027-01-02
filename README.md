@@ -216,6 +216,15 @@ composition are close to the actual physics of what keeps a protein in solution.
 
 ## Prediction service
 
+The UI needs Node.js and npm (built with Node 22). Install its packages once, before the
+first run:
+
+```bash
+cd frontend && npm install   # install the packages listed in package.json into node_modules/
+```
+
+Then, from the repo root, train the model and start each server in its own terminal:
+
 ```bash
 uv run python -m protein_ml_pipeline.train --features protparam --save  # fit on every row, write models/
 uv run fastapi dev src/protein_ml_pipeline/api.py                       # API on :8000
@@ -433,6 +442,9 @@ unknown `X`) have no row.
 The modelling input: each measured eSOL protein joined to its UniProt sequence through
 `b_number = locus_name`. Rows where `solubility_pct` is `NULL` are left out. There are
 3,133 rows, and the view is recomputed on every query, so it is never stale.
+
+40 of the 3,173 measured proteins have no UniProt match. All are pseudogenes or gene
+fragments, which the reference proteome leaves out.
 
 | Column | From | Meaning |
 | --- | --- | --- |
