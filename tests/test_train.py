@@ -3,7 +3,7 @@
 No database and no real data: a synthetic frame with a signal planted in one column.
 These tests check the wiring, not the science — that the right columns reach the model,
 that the metrics mean what they say, that a run is reproducible, and that a real signal
-is picked up. Whether 19.9 MAE is good is a question for the build log, not an assert.
+is picked up. Whether 19.9 MAE is good is a question for the README, not an assert.
 """
 
 import logging
