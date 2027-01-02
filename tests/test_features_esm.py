@@ -5,8 +5,8 @@ hand-built tensors, and the database tests inject a stub embedder, so the suite 
 offline and fast while still exercising the batching, the resume logic and the storage.
 
 The one thing these tests cannot check is that the real tokenizer marks <cls>, <eos> and
-<pad> the way the stub does. That was confirmed against the real 8M checkpoint before
-this module was written, and is recorded in docs/build-log.md.
+<pad> the way the stub does. That was confirmed by hand against the real 8M checkpoint
+before this module was written.
 """
 
 from types import SimpleNamespace

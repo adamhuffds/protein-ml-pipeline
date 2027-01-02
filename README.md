@@ -118,16 +118,8 @@ disagree about a gene's boundaries, the clone and the UniProt entry are differen
 molecules. Those 52 rows are dropped.
 
 The analysis is worked through in plain pandas and scikit-learn, so each decision is
-visible rather than hidden behind a function call. Both notebooks close by packaging their
-rules into the module that runs them in production, and asserting the two agree:
-
-```
-The module reproduces this notebook exactly.
-train.py reproduces this notebook exactly.
-```
-
-If they ever drift apart, that cell fails loudly instead of the notebook quietly becoming
-fiction.
+visible rather than hidden behind a function call. Each notebook closes by naming the
+modules its rules move into.
 
 ## Baseline model
 
@@ -220,11 +212,7 @@ checkpoint was skipped: three flat points across 19× make capacity an unlikely
 explanation.
 
 It is also worth saying the baseline is not a strawman. Charge, hydrophobicity, size and
-composition are close to the actual physics of what keeps a protein in solution. The UniProt step downloads the *E. coli*
-K-12 proteome once and caches it under `data/raw/`; pass `--refresh` to fetch it again.
-
-The result is the `esol_with_sequence` view: **3,133 proteins** with both a measured
-solubility and a sequence.
+composition are close to the actual physics of what keeps a protein in solution.
 
 ## Prediction service
 
@@ -458,7 +446,7 @@ described next.
 ### The training set (built in Python, not stored)
 
 `protein_ml_pipeline.dataset` joins the view to `protparam_features` and cleans the
-labels in four visible steps. On the current data:
+labels in five visible steps. On the current data:
 
 | Step | Rule | Rows |
 | --- | --- | ---: |

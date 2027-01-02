@@ -64,7 +64,7 @@ from .model import SavedModel, save_model
 logger = logging.getLogger(__name__)
 
 # One seed for the split, the folds and the forest, so a re-run reproduces the table.
-# Step 6 logs it to MLflow; until then it is the only thing making a run repeatable.
+# There is no experiment tracking, so it is the only thing making a run repeatable.
 RANDOM_STATE = 0
 
 TEST_SIZE = 0.2
@@ -104,9 +104,9 @@ def make_models() -> dict[str, Pipeline]:
         "ridge": Pipeline(
             [
                 ("scale", StandardScaler()),
-                # alpha is the penalty strength. Left at the default: tuning it belongs
-                # with step 6, where MLflow can record what was tried. No random_state,
-                # because the default solver is deterministic.
+                # alpha is the penalty strength. Left at the default: these are
+                # baselines, and tuning was not in scope. No random_state, because the
+                # default solver is deterministic.
                 ("model", Ridge()),
             ]
         ),
@@ -116,8 +116,7 @@ def make_models() -> dict[str, Pipeline]:
                     "model",
                     RandomForestRegressor(
                         n_estimators=300,  # past ~300 the score plateaus and the cost does not
-                        # n_jobs=-1 uses every core. Harmless here; in step 9's container it
-                        # will be limited by the CPU quota rather than this setting.
+                        # n_jobs=-1 uses every core.
                         n_jobs=-1,
                         random_state=RANDOM_STATE,
                     ),

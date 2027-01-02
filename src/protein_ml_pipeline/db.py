@@ -59,8 +59,8 @@ def connect(*, test: bool = False) -> Iterator[psycopg.Connection]:
     can be this thin.
 
     Connection pooling (psycopg_pool) is deliberately absent: a script opens one
-    connection and exits. It becomes necessary when FastAPI serves concurrent requests in
-    step 7, and is a visible addition at that point.
+    connection and exits, and the API only reads its example proteins once, at startup. It
+    would be needed if the API ever queried the database on each request.
 
     Docs: https://www.psycopg.org/psycopg3/docs/basic/usage.html#connection-context
     """

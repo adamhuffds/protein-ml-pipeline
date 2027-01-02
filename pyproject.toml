@@ -3,13 +3,13 @@
 [project]
 name = "protein-ml-pipeline"
 version = "0.1.0"
-description = "Predict protein solubility and thermostability from sequence using ESM-2 embeddings."
+description = "Predict E. coli protein solubility from sequence using ProtParam descriptors and ESM-2 embeddings."
 readme = "README.md"
 authors = [
     { name = "Adam Huff", email = "255939572+adamhuffds@users.noreply.github.com" }
 ]
 requires-python = ">=3.12"
-# Runtime dependencies: what the package needs to run. Empty until step 2.
+# Runtime dependencies: what the package needs to run.
 dependencies = [
     "biopython>=1.88",
     "fastapi[standard]>=0.168.4",

@@ -164,8 +164,8 @@ def test_load_inserts_proteins_and_locus_names(db_conn: psycopg.Connection) -> N
     assert (proteins, locus_names) == (5, 9)
 
     # Sorted in Python, not by the database: ORDER BY uses the cluster's collation, which
-    # puts "b0621" before "JW0613" under en_US but after it under C. Step 9's container
-    # need not match this machine, so the test must not depend on either.
+    # puts "b0621" before "JW0613" under en_US but after it under C. Another
+    # machine's cluster may use either, so the test must not depend on one.
     stored = sorted(
         row[0]
         for row in db_conn.execute(
@@ -254,7 +254,7 @@ def test_view_joins_esol_to_uniprot_on_b_number(db_conn: psycopg.Connection) -> 
     clones, so the view returns two rows sharing one sequence. That multiplication is
     deliberate and visible rather than hidden behind a DISTINCT -- step 3 has to decide
     whether to average the clones, keep both or drop them, and these near-identical
-    sequences are the leakage problem step 5 addresses.
+    sequences are the leakage problem that a cluster split would address (not built).
     """
     load_esol(db_conn, SAMPLE_ESOL_CSV)
     load_uniprot(db_conn, SAMPLE_TSV)

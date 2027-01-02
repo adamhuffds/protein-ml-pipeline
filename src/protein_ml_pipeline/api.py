@@ -163,7 +163,7 @@ async def lifespan(app: FastAPI):
     yield
 
     # Nothing to release: no pool, no file handles, no GPU. The block stays as the place
-    # where cleanup will go when step 9 adds a connection pool.
+    # where cleanup would go if a connection pool were ever added.
     app.state.model = None
 
 

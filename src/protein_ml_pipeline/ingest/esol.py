@@ -204,8 +204,8 @@ def upsert_rows(conn: psycopg.Connection, rows: list[tuple[Any, ...]]) -> int:
     executemany sends the whole batch; psycopg 3 pipelines it, which is fast enough for
     4,132 rows. For a dataset large enough that this matters, the pattern is COPY into an
     unlogged temporary table followed by one INSERT ... SELECT ... ON CONFLICT. That is
-    the step-12 upgrade if a bigger source (NESG, Meltome) needs it, and it is more
-    machinery than this earns today.
+    the upgrade if a bigger source ever needs it, and it is more machinery than this
+    earns today.
 
     Docs: https://www.psycopg.org/psycopg3/docs/basic/copy.html
     """
@@ -233,7 +233,7 @@ def main() -> None:
     if not path.exists():
         raise SystemExit(
             f"{path} not found. Download the eSOL release and unzip it there first; "
-            "see docs/build-log.md."
+            "see 'Getting the raw data' in README.md."
         )
 
     with connect() as conn:
